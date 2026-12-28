@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Home Library</title>
+<meta name="description" content="The catalog of a home library. Search for a book, see which shelf it is on, and find something to read next.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0c2e29">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the main content</a>
+<header id="top" class="dark">
+  <div class="wrap top-row">
+    <a class="brand" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="b1" d="M4 7h5v19H4z"/><path class="b2" d="M11 4h6v22h-6z"/><path class="b3" d="M19 9h4v17h-4z"/><path class="b1" d="M25 6h4v20h-4z"/><path class="b4" d="M2 27h28v2H2z"/></svg><span>The Home Library</span></a>
+    <nav aria-label="Main">
+      <a href="#/catalog" data-page="catalog">Catalog</a>
+      <a href="#/recommend" data-page="recommend">What to read</a>
+      <a href="#/room" data-page="room">Room map</a>
+      <a href="#/check" data-page="check">Needs checking</a>
+    </nav>
+    <div class="top-search"></div>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <noscript><div class="wrap page"><h1>The Home Library</h1><p>This catalog needs JavaScript. Please turn it on and reload the page.</p></div></noscript>
+</main>
+<footer class="wrap">
+  <p>Shelf positions come from photos taken in December 2026. If a book is not where the catalog says, look at the books on either side. <a href="#/check">See what needs checking</a>.</p>
+</footer>
+<script src="data/books.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
