@@ -3,16 +3,26 @@
   'use strict';
   var L = window.LibraryLogic, R = window.LibraryRender;
   var main = document.getElementById('main'), header = document.getElementById('top');
-  if (!window.LIBRARY_BOOKS || !L || !R) {
+  if (!window.LIBRARY_BOOKS || !L || !R || !window.LibraryStore || !window.LibraryPublish || !window.LibraryManage) {
     main.innerHTML = '<div class="wrap page"><h1>The catalog did not load</h1><p>Please reload the page. If that does not help, a file is missing from the site.</p></div>';
     return;
   }
-  var lib = L.createLibrary(window.LIBRARY_BOOKS);
+  var P = window.LibraryPublish;
+  var store = window.LibraryStore.createStore(function () { return window.localStorage; }, function () { return window.sessionStorage; }, window.LIBRARY_CHANGES);
+  var lib;
+  // The catalog on screen: the base list, then the changes on the website, then the ones on this device.
+  function libraryWith(extra) {
+    var result = L.applyChanges(window.LIBRARY_BOOKS, store.all().concat(extra || [])), made = L.createLibrary(result.books);
+    made.removed = result.removed; made.log = result.log;
+    return made;
+  }
+  function rebuild() { lib = libraryWith(); }
+  rebuild();
   var esc = R.esc, link = R.link, plural = L.plural;
   var READERS = ['Adults', 'Teens', 'Kids'];
   var STATUS = { confirmed: 'Confirmed', check: 'Please verify', unidentified: 'Not identified' };
   var PAGE = 100;
-  var genres = Object.keys(lib.tally(lib.books.filter(function (b) { return b.status !== 'unidentified'; }), 'genre')).sort();
+  var genres = L.GENRES.filter(function (g) { return g !== 'Not yet identified'; }).sort();
   var DRAWN = 'The drawings show the order of the books, not their real colors or sizes.';
 
   /* ---------- Search box with suggestions ---------- */
@@ -180,7 +190,7 @@
 
         '<section class="wrap band"><div class="band-head"><h2>Browse by genre</h2><p><a href="#/catalog">See the full catalog</a></p></div>' +
         '<ul class="index">' + genres.map(function (g) {
-          return '<li><a href="' + link('catalog', { genre: g }) + '"><span>' + esc(g) + '</span><i aria-hidden="true"></i><b>' + counts[g] + '</b></a></li>';
+          return '<li><a href="' + link('catalog', { genre: g }) + '"><span>' + esc(g) + '</span><i aria-hidden="true"></i><b>' + (counts[g] || 0) + '</b></a></li>';
         }).join('') + '</ul><p class="readers">By reader: ' + READERS.map(function (r) {
           return '<a href="' + link('catalog', { reader: r }) + '">' + r + ' <b>' + (readers[r] || 0) + '</b></a>';
         }).join(' ') + '</p></section>' +
@@ -309,6 +319,7 @@
 
   pages.book = function (p, id) {
     var b = lib.get(id);
+    if (!b && lib.removed[id]) return manage.removedPage(id);
     if (!b) return missing('We can’t find that book', 'The link may be old, or the book may have moved to a new place in the catalog.');
     var code = L.code(b), near = lib.neighbors(b), info = L.rowInfo(b.row), copies = lib.copiesOf(b), reach = lib.reachNote(b);
     var unknown = b.status === 'unidentified';
@@ -327,7 +338,8 @@
         return '<span class="copy">' + (c === b ? 'This one, copy ' + c.copy + ': ' + R.place(c) : '<a href="' + R.bookLink(c) + '">Copy ' + c.copy + '</a>: ' + R.place(c)) + '</span>';
       }).join('')],
       ['Note', b.note && esc(b.note)],
-      ['Status', STATUS[b.status]]
+      ['Status', STATUS[b.status]],
+      ['Saved', manage.isLocal(b.id) && 'Changes to this book are on this device only. <a href="#/manage?do=save">Save them to the website</a>']
     ].filter(function (f) { return f[1]; });
 
     var seriesBooks = b.series ? lib.inSeries(b.series) : [];
@@ -339,7 +351,9 @@
       title: b.title,
       html: '<article class="wrap page book"><div class="record">' + R.plate(b) + '<div><h1 tabindex="-1" class="title">' + esc(b.title) + '</h1>' +
         (b.author ? '<p class="lead">' + esc(b.author) + '</p>' : '') + (note ? '<p class="notice ' + b.status + '">' + note + '</p>' : '') +
-        '<dl class="facts">' + facts.map(function (f) { return '<div><dt>' + f[0] + '</dt><dd>' + f[1] + '</dd></div>'; }).join('') + '</dl></div></div></article>' +
+        '<dl class="facts">' + facts.map(function (f) { return '<div><dt>' + f[0] + '</dt><dd>' + f[1] + '</dd></div>'; }).join('') + '</dl>' +
+        '<p class="actions"><a class="button quiet" href="' + link('manage', { do: 'edit', id: b.id }) + '">' + (b.status === 'confirmed' ? 'Edit or move' : 'Correct this entry') + '</a> ' +
+        '<a class="button quiet" href="' + link('manage', { do: 'remove', id: b.id }) + '">Remove</a></p></div></div></article>' +
         '<section class="dark locate"><div class="wrap"><div class="locate-grid"><div><h2>Where it is</h2><p class="where">' + R.tag(code) + ' <span>' + esc(L.locationText(b)) + '</span></p>' +
         (reach ? '<p class="reach">' + esc(reach) + '</p>' : '') + (sides.length ? '<ul class="sides"><li>' + sides.join('</li><li>') + '</li></ul>' : '') +
         R.rowDrawing(lib, near.row, b.id) + '<p class="fine">' + esc(info.label) + ', counted from the ' + (info.stack ? 'top' : 'left') + '. ' + DRAWN + '</p>' +
@@ -461,7 +475,7 @@
   };
 
   pages.shelf = function (p, raw) {
-    var code = String(raw || '').toUpperCase(), all = L.allShelves(), at = all.indexOf(code);
+    var code = L.shelfOf(String(raw || '').toUpperCase()), all = L.allShelves().filter(function (c) { return L.shelfOf(c) === c; }), at = all.indexOf(code);
     if (at < 0) return missing('We don’t have a shelf called “' + raw + '”', 'Shelves run from A1 to H1. Pick one on the room map.');
     var shelf = lib.shelves[code], thing = L.LANDMARKS[code], phrase = L.shelfPhrase(code[0], +code[1]);
     function rowSection(row) {
@@ -472,9 +486,9 @@
         }).join('') + '</ol></section>';
     }
     return {
-      title: 'Shelf ' + code,
-      html: '<div class="wrap page"><div class="shelf-head"><h1 tabindex="-1">Shelf ' + R.tag(code) + '</h1><p class="lead">' + esc(phrase) + '. ' + (shelf ? plural(shelf.count, 'book') + '.' : '') + '</p>' +
-        '<nav class="pager" aria-label="Other shelves">' + (at ? '<a href="#/shelf/' + all[at - 1] + '">Previous: ' + all[at - 1] + '</a>' : '') + (all[at + 1] ? '<a href="#/shelf/' + all[at + 1] + '">Next: ' + all[at + 1] + '</a>' : '') + '<a href="#/room">Whole room</a></nav></div>' +
+      title: 'Shelf ' + L.shelfName(code),
+      html: '<div class="wrap page"><div class="shelf-head"><h1 tabindex="-1">Shelf ' + R.tag(L.shelfName(code)) + '</h1><p class="lead">' + esc(phrase) + '. ' + (shelf ? plural(shelf.count, 'book') + '.' + (thing ? ' Also here: ' + esc(thing.text.charAt(0).toLowerCase() + thing.text.slice(1)) + '.' : '') : '') + '</p>' +
+        '<nav class="pager" aria-label="Other shelves">' + (at ? '<a href="#/shelf/' + all[at - 1] + '">Previous: ' + all[at - 1] + '</a>' : '') + (all[at + 1] ? '<a href="#/shelf/' + all[at + 1] + '">Next: ' + all[at + 1] + '</a>' : '') + '<a href="#/room">Whole room</a><a href="' + link('manage', { shelf: code }) + '">Add a book here</a></nav></div>' +
         '<div class="shelf-grid"><div>' + (shelf ? shelf.rows.map(rowSection).join('') + '<p class="fine">' + DRAWN + '</p>' :
           '<p class="empty">' + (thing ? esc(thing.text) + '. There are no books here.' : 'No cataloged books.') + '</p>') + '</div>' +
         '<div class="dark side-map">' + R.roomMap(lib, { shelf: code, className: 'small' }) + '</div></div></div>'
@@ -492,20 +506,30 @@
     return {
       title: 'Needs checking',
       html: '<div class="wrap page check-page"><h1 tabindex="-1">Needs checking</h1>' +
-        '<p class="lead">' + plural(lib.stats.check, 'title') + ' to verify and ' + plural(lib.stats.unidentified, 'spine') + ' we could not read. They are in shelf order, so you can walk around the room with this page.</p>' +
-        '<p>Shelf positions come from photos taken in December 2026. Books move, so some may have drifted since then.</p>' +
-        '<p class="actions"><button type="button" class="button" data-do="print">Print this list</button> <span class="fine">Ticks are saved on this device only. They do not change the catalog.</span></p>' +
+        '<p class="lead">' + (list.length ? plural(lib.stats.check, 'title') + ' to verify and ' + plural(lib.stats.unidentified, 'spine') + ' we could not read. They are in shelf order, so you can walk around the room with this page.' :
+          'Every book in the catalog has been checked.') + '</p>' +
+        '<p>Shelf positions come from photos taken in December 2026. Changes made on this site since then are included. Books move, so some may still have drifted.</p>' +
+        '<p class="actions"><button type="button" class="button" data-do="print">Print this list</button> <span class="fine">Ticks only mark your place, on this device. To fix an entry, press Correct.</span></p>' +
         L.allShelves().filter(function (c) { return groups[c]; }).map(function (c) {
           return '<section class="check-group"><h2><a href="#/shelf/' + c + '">' + R.tag(c) + '</a> <span>' + esc(L.shelfPhrase(c[0], +c[1])) + '</span></h2><ul>' + groups[c].map(function (b) {
             var n = lib.neighbors(b), stack = L.rowInfo(b.row).stack, reach = lib.reachNote(b);
             var beside = [n.before && (stack ? 'below ' : 'right of ') + '“' + n.before.title + '”', n.after && (stack ? 'above ' : 'left of ') + '“' + n.after.title + '”'].filter(Boolean).join(', ');
             return '<li><input type="checkbox" id="t-' + esc(b.id) + '" data-tick="' + esc(b.id) + '"' + (ticks[b.id] ? ' checked' : '') + ' aria-label="Checked: ' + esc(b.title) + '"><div><a class="title" href="' + R.bookLink(b) + '">' + esc(b.title) + '</a>' + R.statusMark(b) +
               (b.author ? '<span class="by">' + esc(b.author) + '</span>' : '') + '<span class="spot">' + esc(L.rowInfo(b.row).label + ', ' + L.positionPhrase(b)) + (beside ? '. It is ' + esc(beside) : '') + '.</span>' +
-              (b.note ? '<span class="spot">Note: ' + esc(b.note) + '.</span>' : '') + (reach ? '<span class="reach">' + esc(reach) + '</span>' : '') + '</div></li>';
+              (b.note ? '<span class="spot">Note: ' + esc(b.note) + '.</span>' : '') + (reach ? '<span class="reach">' + esc(reach) + '</span>' : '') +
+              '</div><a class="correct" href="' + link('manage', { do: 'edit', id: b.id }) + '">Correct<span class="unseen"> ' + esc(b.title) + '</span></a></li>';
           }).join('') + '</ul></section>';
         }).join('') + '</div>'
     };
   };
+
+  /* ----- Add or remove (its pages are in manage.js) ----- */
+
+  var manage = window.LibraryManage({
+    lib: function () { return lib; }, libraryWith: libraryWith, rebuild: rebuild, store: store, go: go, main: main, genres: genres, readers: READERS,
+    show: function () { show(); }, parse: parse, missing: missing, finderHTML: finderHTML, startFinder: startFinder, drawn: DRAWN
+  });
+  pages.manage = manage.page;
 
   function missing(title, text) {
     return {
@@ -580,6 +604,7 @@
     if (!button) return;
     var what = button.dataset.do;
     if (what === 'print') window.print();
+    if (manage.act(what, button)) return;
     if (what === 'more-picks') {
       document.getElementById('home-picks').innerHTML = picksList(lib.recommendFor('', [], { limit: 6, turn: Math.floor(Math.random() * 1e6) }), 'Suggestions');
     }
@@ -601,6 +626,12 @@
     e.preventDefault();
     var input = (document.body.classList.contains('home') ? main : header).querySelector('.finder input');
     input.focus(); input.select();
+  });
+  // Another tab on this device changed something.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== store.KEY) return;
+    store.refresh(); rebuild();
+    if (!main.querySelector('.book-form') && !main.contains(document.activeElement)) show();
   });
   window.addEventListener('hashchange', show);
   show();

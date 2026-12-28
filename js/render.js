@@ -83,7 +83,7 @@
     }
     back = layer(shelf.rows.filter(function (r) { return r.info.behind; }), true);
     front = layer(shelf.rows.filter(function (r) { return !r.info.behind; }), false);
-    W = Math.max(W, 26);
+    W = Math.max(W, shelf.code === 'E1' ? 80 : 26);
     // Books lying on top are placed as a share of the shelf's width.
     top = top.replace(/ x="([\d.]+)"([^>]*?) width="([\d.]+)"/g, function (_, x, mid, w) {
       return ' x="' + (x * W).toFixed(2) + '"' + mid + ' width="' + (w * W).toFixed(2) + '"';
@@ -92,6 +92,7 @@
   }
 
   function shelfLabel(lib, code) {
+    code = L.shelfOf(code);
     var shelf = lib.shelves[code], thing = L.LANDMARKS[code];
     return shelf ? L.plural(shelf.count, 'book') + (shelf.deep ? ', two rows deep' : '')
       : thing ? thing.text + '. No books' : 'No cataloged books';
@@ -102,13 +103,13 @@
     var found = 0;
     if (opts.hits && shelf) shelf.rows.forEach(function (r) { r.books.forEach(function (b) { if (opts.hits[b.id]) found++; }); });
     var current = opts.shelf === code;
-    var name = 'Shelf ' + code + ': ' + shelfLabel(lib, code) + (opts.hits && found ? ', ' + found + ' found here' : '');
+    var name = 'Shelf ' + L.shelfName(code) + ': ' + shelfLabel(lib, code) + (opts.hits && found ? ', ' + found + ' found here' : '');
     var wide = /span 3/.test(place);
     return '<a class="shelf' + (shelf ? '' : ' bare') + (current ? ' current' : '') + (found ? ' lit' : '') +
       '" data-code="' + code + '" href="#/shelf/' + code + '" style="' + place + '"' + (current ? ' aria-current="true"' : '') +
       ' aria-label="' + esc(name) + '" title="' + esc(name) + '">' +
       '<span class="inside">' + (shelf ? shelfDrawing(lib, shelf, opts.hits, opts.book) : thing ? icon(thing.icon, wide) : '') + '</span>' +
-      '<span class="lip" aria-hidden="true"><b>' + (wide ? 'E1 to G1' : code) + '</b><i>' +
+      '<span class="lip" aria-hidden="true"><b>' + L.shelfName(code) + '</b><i>' +
       (opts.hits ? found || '' : shelf ? shelf.count : '') + '</i></span></a>';
   }
 
@@ -122,15 +123,14 @@
         html += '<span class="letter" aria-hidden="true" style="grid-column:' + col + ';grid-row:1">' + s + '</span>';
         for (var n = 1; n <= L.SECTIONS[s].shelves; n++) {
           var c = s + n;
-          if (ledge && (c === 'F1' || c === 'G1')) continue;
-          html += shelfCell(lib, c, opts, 'grid-row:' + (n + 1) + ';grid-column:' + (ledge && c === 'E1' ? col + ' / span 3' : col));
+          if (L.shelfOf(c) !== c) continue;
+          html += shelfCell(lib, c, opts, 'grid-row:' + (n + 1) + ';grid-column:' + (c === 'E1' ? col + ' / span 3' : col));
         }
       });
       return '<div class="wall ' + cls + '" role="group" aria-label="' + name + '"><p class="wall-name" aria-hidden="true">' + name + '</p>' +
         '<div class="case">' + html + (extra || '') + '</div></div>';
     }
-    var ledge = !lib.shelves.E1 && !lib.shelves.F1 && !lib.shelves.G1;
-    if (ledge && (opts.shelf === 'F1' || opts.shelf === 'G1')) opts.shelf = 'E1';
+    if (opts.shelf) opts.shelf = L.shelfOf(opts.shelf);
     var lit = opts.hits || opts.book;
     var windows = '<span class="window first" aria-hidden="true"></span><span class="window second" aria-hidden="true"></span>';
     return '<div class="room ' + (opts.className || '') + (lit ? ' searching' : '') + '">' +

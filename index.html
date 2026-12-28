@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Home Library</title>
 <meta name="description" content="The catalog of a home library. Search for a book, see which shelf it is on, and find something to read next.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
@@ -23,6 +24,7 @@
       <a href="#/catalog" data-page="catalog">Catalog</a>
       <a href="#/recommend" data-page="recommend">What to read</a>
       <a href="#/room" data-page="room">Room map</a>
+      <a href="#/manage" data-page="manage">Add or remove</a>
       <a href="#/check" data-page="check">Needs checking</a>
     </nav>
     <div class="top-search"></div>
@@ -32,11 +34,15 @@
   <noscript><div class="wrap page"><h1>The Home Library</h1><p>This catalog needs JavaScript. Please turn it on and reload the page.</p></div></noscript>
 </main>
 <footer class="wrap">
-  <p>Shelf positions come from photos taken in December 2026. If a book is not where the catalog says, look at the books on either side. <a href="#/check">See what needs checking</a>.</p>
+  <p>Shelf positions come from photos taken in December 2026, plus changes made here since then. If a book is not where the catalog says, look at the books on either side. You can <a href="#/manage?do=edit">fix or move a book</a>, or <a href="#/check">see what needs checking</a>.</p>
 </footer>
 <script src="data/books.js"></script>
+<script src="data/changes.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/render.js"></script>
+<script src="js/publish.js"></script>
+<script src="js/store.js"></script>
+<script src="js/manage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
